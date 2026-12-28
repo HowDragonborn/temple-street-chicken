@@ -1,0 +1,63 @@
+<!DOCTYPE html>
+<html lang="zh-Hant-HK">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>叫雞</title>
+<meta name="claude:search" content="叫雞, a first-person horror browser game set in Temple Street night market, Hong Kong. You walk forward automatically and hold one key or the screen to shut your eyes when something wrong appears, then guess when it is safe to look. Voxel night street with neon signs, funny chickens to collect and jump scares. Similar to Don't Look or Eyes-closed horror games.">
+<meta name="description" content="夜晚行廟街，搵齊啲雞。見到唔對路嘅嘢，即刻合眼。">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://howdragonborn.github.io/temple-street-chicken/">
+<meta property="og:title" content="叫雞｜廟街合眼恐怖遊戲">
+<meta property="og:description" content="夜晚行廟街，搵齊啲雞。見到唔對路嘅嘢，即刻合眼。冇人會話你知幾時先安全。">
+<meta property="og:image" content="https://howdragonborn.github.io/temple-street-chicken/og-cover.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath fill='%23e8b85a' d='M5 11h3V7h2V4h2v2h2V4h2v3h2v3h3v3h-2v5h-2v3h-2v-3h-3v3H9v-3H6v-3H5z'/%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+HK:wght@500;700;900&family=Noto+Serif+HK:wght@900&display=swap">
+<link rel="stylesheet" href="./style.css">
+<script type="importmap">{"imports":{"three":"./vendor/three/three.module.min.js"}}</script>
+</head>
+<body>
+<canvas id="view"></canvas>
+<div id="vignette"></div>
+<div id="lids"><i id="lidTop"></i><i id="lidBot"></i><b id="lidGlow"></b><b id="lidShade"></b></div>
+
+<div id="hud" hidden>
+  <div id="count"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 11h3V7h2V4h2v2h2V4h2v3h2v3h3v2h-3v5h-2v3h-2v-3h-3v3H9v-3H6v-3H5z"/></svg><span id="n">0</span><small>/ 12</small></div>
+  <button id="mute" type="button" aria-label="靜音">有聲</button>
+</div>
+<div id="hint" role="status"></div>
+<div id="caption"></div>
+<div id="got"></div>
+
+<section id="title" class="card">
+  <h1><span>叫</span><span>雞</span></h1>
+  <p class="lead">夜晚行廟街，行到天后廟，等到雞叫天光。</p>
+  <p class="how"><b>按住</b>畫面或者空白鍵合眼。見到唔對路嘅嘢，即刻合。</p>
+  <button id="start" class="main" type="button">開始叫雞</button>
+  <p class="warn">有突然巨響同嚇人畫面。戴耳筒，閂燈玩。</p>
+</section>
+
+<section id="dead" class="card" hidden>
+  <h2 id="who"></h2>
+  <p id="why" class="lead"></p>
+  <p id="how" class="how"></p>
+  <button id="again" class="main" type="button">再行過</button>
+  <div class="row"><button id="fresh" type="button">由頭行過</button><button class="share" type="button">抄低成績</button></div>
+</section>
+
+<section id="win" class="card" hidden>
+  <h2>雞叫喇，天光。</h2>
+  <p id="rank" class="lead"></p>
+  <ul id="list"></ul>
+  <button id="replay" class="main" type="button">今晚再叫過</button>
+  <div class="row"><button class="share" type="button">抄低成績</button></div>
+</section>
+<noscript>要開 JavaScript 先玩到。</noscript>
+<script type="module" src="./src/main.js"></script>
+</body>
+</html>
