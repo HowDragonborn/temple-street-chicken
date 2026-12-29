@@ -3,6 +3,7 @@ import { buildWorld, LENGTH } from "./world.js";
 import { THREATS, CHICKENS, citizen, safeLady, giantHen, cat, dispose } from "./cast.js";
 import { Sound } from "./audio.js";
 import { TORCH, lit } from "./torch.js";
+import { bandMember, NOBI, SANA, YUZUKI, PALE, MIZUKI } from "./friends.js";
 
 const $ = (id) => document.getElementById(id);
 const rand = (a, b) => a + Math.random() * (b - a);
@@ -34,6 +35,7 @@ scene.fog = new THREE.Fog(NIGHT.clone(), 9, 50);
 const cam = new THREE.PerspectiveCamera(62, 1, 0.05, 80);
 scene.add(cam);
 const hemi = new THREE.HemisphereLight("#b9a8d8", "#6a4438", 1.1);
+const HEMI = hemi.color.clone(), DAY = new THREE.Color("#fff0dc");
 const warm = new THREE.PointLight("#ffb870", 14, 13, 1.6), pink = new THREE.PointLight("#ff4a5a", 9, 12, 1.6), teal = new THREE.PointLight("#4ad0ff", 7, 12, 1.6);
 const face = new THREE.PointLight("#ff5a3a", 0, 4, 1.4); // underlight for the kill shot
 scene.add(hemi, warm, pink, teal, face);
@@ -345,17 +347,75 @@ function updateDying(dt) {
   }
 }
 
+// ---- ending: the band comes to fetch him at dawn ----------------------
+// Seen through his own eyes until everyone has spoken; one blink later the camera has stepped back and he stands among them.
+const CREW = [ // x/f: where they stop in front of him, from: side they arrive from, gx/gz: place in the group picture
+  { id: SANA, x: -0.32, f: 2.7, from: -4.6, go: 1.0, sp: 2.3, gx: -0.62, gz: 0.1 },
+  { id: YUZUKI, x: 0.42, f: 2.8, from: 5, go: 1.5, sp: 2.2, gx: 0.62, gz: 0.1 },
+  { id: MIZUKI, x: -1.12, f: 3.5, from: -5.6, go: 2.1, sp: 1.9, gx: -1.4, gz: -0.25 },
+  { id: PALE, x: 1.12, f: 3.3, from: 5.8, go: 1.9, sp: 2.1, gx: 1.24, gz: -0.2 },
+];
+const LINES = [
+  { at: 3.7, d: 3.0, who: 0, name: "紗奈", key: "end_sana", txt: "搵到你喇，成晚去咗邊呀？" },
+  { at: 6.9, d: 2.5, who: 1, name: "柚希", key: "end_yuzuki", txt: "行咗成晚，肚餓未呀？" },
+  { at: 9.6, d: 3.0, who: 2, name: "水月", key: "end_mizuki", txt: "我一早推理到，你會喺天后廟。" },
+  { at: 12.8, d: 3.6, who: 3, name: "PALE", key: "end_pale", txt: "阿哥，天光喇，一齊返屋企啦。" },
+];
+const BLINK = 16.8, GROUP = BLINK + 0.45, CARD = GROUP + 3.4;
+const turnTo = (o, yaw, k) => { const d = Math.atan2(Math.sin(yaw - o.root.rotation.y), Math.cos(yaw - o.root.rotation.y)); o.root.rotation.y += d * k; };
+function startEnding() {
+  S.crew = CREW.map((c) => { const o = bandMember(c.id); o.root.position.set(c.from, 0, -S.p - c.f - 1.4); scene.add(o.root); return { ...c, x: c.x * (cam.aspect > 1 && Math.abs(c.x) > 1 ? 1.4 : 1), o, ph: 0 }; });
+  S.nobi = bandMember(NOBI); S.nobi.root.visible = false; scene.add(S.nobi.root);
+  S.line = 0; S.grouped = false; S.back = 0; S.tilt = 0;
+}
+function endEnding() { for (const c of S.crew || []) dispose(c.o); if (S.nobi) dispose(S.nobi); S.crew = S.nobi = null; S.back = S.tilt = 0; }
+function skipEnding() { if (S.winT < 1.5) return; if (S.winT < BLINK) { S.winT = BLINK; S.line = LINES.length; clearText(); } else if (S.winT > GROUP + 0.6 && S.winT < CARD) S.winT = CARD; }
+function updateEnding(dt) {
+  const t = S.winT, z0 = -S.p, k = Math.min(1, dt * 7);
+  const L = LINES[S.line];
+  if (L && t >= L.at) { caption(L.name, L.txt, L.d); snd.say(L.key, { pan: S.crew[L.who].x * 0.4, v: 1.1 }); S.line++; }
+  const now = LINES[S.line - 1], talker = now && t < now.at + now.d - 0.35 && t < BLINK ? now.who : -1;
+  S.lid = t < BLINK ? Math.max(0, S.lid - dt / 0.2) : t < GROUP ? clamp((t - BLINK) / 0.16) : clamp(1 - (t - GROUP) / 0.3);
+  if (t >= GROUP && !S.grouped) { // swapped behind closed lids
+    S.grouped = true; S.back = 1.9; S.nobi.root.visible = true; S.nobi.root.position.set(0, 0, z0 - 2.5); S.nobi.root.rotation.y = 0.5;
+    for (const c of S.crew) { c.o.root.position.set(c.gx, 0, z0 - 2.5 + c.gz); c.o.root.rotation.y = -c.gx * 0.16; stride(c.o, 0, 0); c.o.bodyPivot.position.y = 0; }
+    snd.crow(0.3);
+  }
+  S.crew.forEach((c, i) => {
+    const o = c.o, r = o.root;
+    o.talk(i === talker ? Math.max(0, Math.sin(t * 17)) * 0.75 + 0.2 : 0);
+    if (!S.grouped) {
+      const dx = c.x - r.position.x, dz = z0 - c.f - r.position.z, d = Math.hypot(dx, dz);
+      c.v = t > c.go && d > 0.02 ? Math.min(c.sp, d * 2.6 + 0.15) : 0;
+      if (c.v) { const m = Math.min(d, c.v * dt); r.position.x += (dx / d) * m; r.position.z += (dz / d) * m; c.ph += m * 4.4; }
+      const w = Math.min(1, c.v / 1.4); stride(o, c.ph, 0.55 * w); if (w < 0.1) o.bodyPivot.position.y = Math.sin(t * 1.8 + i) * 0.004;
+      turnTo(o, d > 0.6 ? Math.atan2(dx, dz) : Math.atan2(-r.position.x, z0 - r.position.z), k);
+    } else o.bodyPivot.position.y = Math.sin(t * 1.8 + i) * 0.004;
+    // listeners glance at whoever is speaking; the speaker looks at him
+    let look = 0;
+    if (!S.grouped && talker >= 0 && i !== talker) { const s = S.crew[talker].o.root.position; look = clamp(Math.atan2(s.x - r.position.x, s.z - r.position.z) - r.rotation.y, -0.55, 0.55); }
+    o.headPivot.rotation.y += (look - o.headPivot.rotation.y) * k; o.headPivot.rotation.x = i === talker ? Math.sin(t * 6) * 0.05 : 0;
+    // 紗奈 waves as she arrives; in the picture the two at the ends wave, so no arm crosses a face
+    const wave = (i === 0 && t > 2.6 && t < 5.4) || (S.grouped && i > 1 && t < CARD + 1) ? 1 : 0;
+    c.wv = (c.wv || 0) + (wave - (c.wv || 0)) * k;
+    const arm = i % 2 ? o.armL : o.armR, side = i % 2 ? 1 : -1; // the outside arm
+    if (c.wv > 0.01) { arm.rotation.x = arm.rotation.x * (1 - c.wv); arm.rotation.z = side * c.wv * (2.45 + Math.sin(t * 9) * 0.22); } else arm.rotation.z = 0;
+  });
+  if (S.grouped) { turnTo(S.nobi, 0, Math.min(1, dt * 4)); S.nobi.headPivot.rotation.y = Math.sin(clamp((t - GROUP - 0.8) / 1.6) * Math.PI) * -0.5; S.nobi.bodyPivot.position.y = Math.sin(t * 1.8 + 5) * 0.004; }
+  if (t >= CARD && $("win").hidden) { $("win").hidden = false; $("replay").focus({ preventScroll: true }); }
+  S.tilt = ease(clamp((t - CARD) / 1.1));
+}
+
 function win() {
   S.mode = "win"; S.winT = 0; S.held = false; clearText(); clearLive(); $("hud").hidden = true;
   snd.setDread(0); snd.setScore(0); snd.crow(0.9); snd.crow(3.4);
   const n = S.got.size;
   const rank = n >= 12 ? "廟街雞王" : n >= 9 ? "叫雞老手" : n >= 5 ? "識途老雞" : "驚青雞仔";
   S.rank = rank;
-  $("rank").textContent = `${S.name || "你"}叫到 ${n} 隻雞，死咗 ${S.deaths} 次，係「${rank}」。`;
+  $("rank").textContent = `${S.name || "你"}叫到 ${n} 隻雞，死咗 ${S.deaths} 次。\n今晚係「${rank}」。`;
   $("list").innerHTML = CHICKENS.map((c) => `<li class="${S.got.has(c.id) ? "yes" : "no"}">${S.got.has(c.id) ? c.name : "？？？"}</li>`).join("");
-  const o = giantHen(); o.root.scale.setScalar(2.3); o.root.position.set(0, 0.5, -(LENGTH + 5.2)); scene.add(o.root); S.finalHen = o;
+  const o = giantHen(); o.root.scale.setScalar(2.3); o.root.position.set(0, 0.5, -(LENGTH + 5.2)); scene.add(o.root); S.finalHen = o; startEnding();
   save();
-  setTimeout(() => { if (S.mode === "win") { $("win").hidden = false; $("replay").focus({ preventScroll: true }); } }, 3600);
 }
 
 let last = 0;
@@ -379,7 +439,7 @@ function step(dt) {
     updateWalk(dt);
   } else if (S.mode === "dying") { S.lid = clamp(S.lid - dt / 0.07); updateDying(dt); }
   else if (S.mode === "win") {
-    S.winT += dt; S.lid = clamp(S.lid - dt / 0.2);
+    S.winT += dt; updateEnding(dt);
     const o = S.finalHen, c = Math.max(0, Math.sin((S.winT - 0.9) * 1.25)); o.headPivot.rotation.x = -c * 0.7; o.root.position.y = 0.5 + c * 0.08;
   }
 
@@ -403,9 +463,11 @@ function step(dt) {
   const base = scene.fog.color.copy(NIGHT).lerp(COLD, S.dread * 0.85).lerp(DAWN, dawn);
   scene.background.copy(base);
   scene.fog.far = 50 - S.dread * 22 + dawn * 25;
+  hemi.color.copy(HEMI).lerp(DAY, dawn);
   hemi.intensity = 1.1 - 0.35 * S.dread + dawn * 2.4;
   const dk = TORCH.dark.value; // coloured street lamps fade out, the torch takes over
   warm.intensity = 14 * S.power * (1 - 0.35 * dk) + (S.dread > 0.5 ? 3 : 0); pink.intensity = 9 * S.power * (1 - 0.85 * dk); teal.intensity = (7 + 2 * S.dread) * (1 - 0.85 * dk);
+  if (dawn) { const n = 1 - 0.85 * dawn; warm.intensity *= n; pink.intensity *= n; teal.intensity *= n; } // daylight takes over from the neon
   TORCH.gain.value = 1.35 * (S.dread > 0.05 && S.dread < 0.95 ? flick : 1);
   if (dk) { scene.fog.color.multiplyScalar(1 - 0.94 * dk); scene.background.copy(scene.fog.color); }
 
@@ -421,8 +483,8 @@ function step(dt) {
   const f = ease(S.turn), dkNow = clamp(f * 1.6);
   if (TORCH.dark.value < 0.5 && dkNow >= 0.5 && S.mode === "walk") snd.hiss({ f: 2600, to: 1800, d: 0.04, v: 0.35 }); // click
   TORCH.dark.value = dkNow;
-  cam.position.set(CAM_X * f + S.kick * 0.18 * f, (title ? 1.6 : EYE) + Math.abs(Math.sin(S.t * 4.36)) * 0.03 * bob + Math.sin(S.t * 83) * 0.03 * sh, -S.p + S.lead + Math.sin(S.t * 4.36) * 0.022 * bob + Math.sin(S.t * 71) * 0.03 * sh);
-  cam.rotation.set((title ? (cam.aspect > 1.2 ? 0.4 : 0.27) : 0.01) - S.kick * 0.03 + (S.mode === "win" ? 0.12 : 0), FACING * f + Math.sin(S.t * 0.35) * 0.02, Math.sin(S.t * 2.8) * 0.004 * bob, "YXZ");
+  cam.position.set(CAM_X * f + S.kick * 0.18 * f, (title ? 1.6 : EYE) + Math.abs(Math.sin(S.t * 4.36)) * 0.03 * bob + Math.sin(S.t * 83) * 0.03 * sh, -S.p + S.lead + (S.back || 0) + Math.sin(S.t * 4.36) * 0.022 * bob + Math.sin(S.t * 71) * 0.03 * sh);
+  cam.rotation.set((title ? (cam.aspect > 1.2 ? 0.4 : 0.27) : 0.01) - S.kick * 0.03 + (S.mode === "win" ? (S.grouped ? 0.05 - S.tilt * (cam.aspect < 0.8 ? 0.42 : 0.3) : 0.02) : 0), FACING * f + Math.sin(S.t * 0.35) * 0.02, Math.sin(S.t * 2.8) * 0.004 * bob, "YXZ");
   const cz = cam.position.z, mix = (a, b) => a + (b - a) * f;
   warm.position.set(mix(0.6, CAM_X - 0.85), 2.7, cz - mix(2.4, 0.5)); pink.position.set(mix(-2.2, CAM_X - 1.75), 3, cz - mix(6, 3.6)); teal.position.set(mix(2.4, CAM_X - 1.75), 2.6, cz - mix(9, -3.2));
 
@@ -441,9 +503,9 @@ function step(dt) {
 
 // ---- input: anything held shuts the eyes ------------------------------
 const isBtn = (e) => e.target.closest?.("button");
-addEventListener("pointerdown", (e) => { if (S.mode !== "walk" || isBtn(e)) return; S.held = true; S.pid = e.pointerId; snd.unlock(); });
+addEventListener("pointerdown", (e) => { if (S.mode === "win") skipEnding(); if (S.mode !== "walk" || isBtn(e)) return; S.held = true; S.pid = e.pointerId; snd.unlock(); });
 for (const k of ["pointerup", "pointercancel"]) addEventListener(k, (e) => { if (e.pointerId === S.pid) { S.held = false; S.pid = null; } });
-addEventListener("keydown", (e) => { if (e.code === "Space" && S.mode === "walk") { e.preventDefault(); S.held = true; } if (e.code === "KeyM" && !e.repeat && e.target !== $("name")) toggleMute(); });
+addEventListener("keydown", (e) => { if (e.code === "Space" && S.mode === "walk") { e.preventDefault(); S.held = true; } if (e.code === "Space" && !e.repeat && S.mode === "win" && $("win").hidden) { e.preventDefault(); skipEnding(); } if (e.code === "KeyM" && !e.repeat && e.target !== $("name")) toggleMute(); });
 addEventListener("keyup", (e) => { if (e.code === "Space") { if (S.mode === "walk") e.preventDefault(); S.held = false; } });
 addEventListener("contextmenu", (e) => { if (e.target !== $("name")) e.preventDefault(); });
 addEventListener("blur", () => { S.held = false; });
@@ -455,6 +517,7 @@ function pollPad() {
   if (on !== padWas) {
     padWas = on;
     if (S.mode === "walk") S.held = on;
+    else if (on && S.mode === "win" && $("win").hidden) skipEnding();
     else if (on) ({ title: $("start"), dead: $("again"), win: $("win").hidden ? null : $("replay") })[S.mode]?.click();
   }
 }
@@ -493,6 +556,7 @@ function begin(section, keep) {
   readName();
   snd.unlock(); snd.resume(); snd.setScore(1); clearLive(); clearText();
   if (S.finalHen) { dispose(S.finalHen); S.finalHen = null; }
+  endEnding();
   if (!keep) { S.saved = new Set(); S.deaths = 0; order = []; }
   S.section = section; S.p = SECTIONS[section]; S.clock = section ? (S.p - SECTIONS[0]) / WALK + 4 : 0; if (S.mode !== "dead") { S.turn = 0; S.lead = S.p; } S.got = new Set(S.saved);
   Object.assign(S, { mode: "walk", lid: section || keep ? 1 : 0, held: false, shut: 0, forced: 0, threat: null, dread: 0, lastOpenScare: 0, shoutT: S.t + 4, warned: false, killer: null, sinceThreat: 99 });

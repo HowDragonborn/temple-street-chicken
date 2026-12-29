@@ -1,5 +1,5 @@
 // Cantonese lines are clips, the two scores are downloaded CC0 tracks (see README), the rest is synthesised.
-const VOICES = ["lady_1", "lady_2", "fortune", "vendor_1", "vendor_2", "vendor_3", "lie_1", "lie_2", "lie_3", "skin_bait", "fake_bait"];
+const VOICES = ["lady_1", "lady_2", "fortune", "vendor_1", "vendor_2", "vendor_3", "lie_1", "lie_2", "lie_3", "skin_bait", "fake_bait", "end_sana", "end_yuzuki", "end_mizuki", "end_pale"];
 // walk = the score you hear while it is safe, near = what is left under a threat. Its swap back is the all-clear.
 // Each file is a seamless period followed by its own first second, so the loop points survive mp3 padding.
 const SCORES = { walk: { vol: 0.62 }, near: { vol: 0.2 } };
