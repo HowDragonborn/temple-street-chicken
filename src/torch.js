@@ -20,7 +20,7 @@ export function lit(mat) {
       { float dist = length(vTorch), c = dot(vTorch / dist, tDir);
         float beam = smoothstep(tCone.x, tCone.y, c) * .8 + smoothstep(tCone.y, 1., c) * .45;
         beam *= tGain / (1. + dist * dist * .035);
-        gl_FragColor.rgb *= mix(vec3(1.), tAmb + beam * vec3(1., .95, .84), tDark); }`);
+        gl_FragColor.rgb *= mix(vec3(1.), vec3(tAmb + beam), tDark); }`);
   };
   return mat;
 }

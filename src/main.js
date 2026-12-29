@@ -35,8 +35,8 @@ scene.fog = new THREE.Fog(NIGHT.clone(), 9, 50);
 const cam = new THREE.PerspectiveCamera(62, 1, 0.05, 80);
 scene.add(cam);
 const hemi = new THREE.HemisphereLight("#b9a8d8", "#6a4438", 1.1);
-const HEMI = hemi.color.clone(), DAY = new THREE.Color("#fff0dc");
 const warm = new THREE.PointLight("#ffb870", 14, 13, 1.6), pink = new THREE.PointLight("#ff4a5a", 9, 12, 1.6), teal = new THREE.PointLight("#4ad0ff", 7, 12, 1.6);
+const LAMP = warm.color.clone(), HEMI = hemi.color.clone(), DAY = new THREE.Color("#fff0dc"), SOIL = hemi.groundColor.clone(), WHITE = new THREE.Color("#ffffff"), GREY = new THREE.Color("#8c8c8c");
 const face = new THREE.PointLight("#ff5a3a", 0, 4, 1.4); // underlight for the kill shot
 scene.add(hemi, warm, pink, teal, face);
 
@@ -463,10 +463,10 @@ function step(dt) {
   const base = scene.fog.color.copy(NIGHT).lerp(COLD, S.dread * 0.85).lerp(DAWN, dawn);
   scene.background.copy(base);
   scene.fog.far = 50 - S.dread * 22 + dawn * 25;
-  hemi.color.copy(HEMI).lerp(DAY, dawn);
-  hemi.intensity = 1.1 - 0.35 * S.dread + dawn * 2.4;
+  hemi.color.copy(HEMI).lerp(WHITE, TORCH.dark.value).lerp(DAY, dawn); hemi.groundColor.copy(SOIL).lerp(GREY, TORCH.dark.value); // the torch is plain white
+  hemi.intensity = 1.1 + 0.2 * TORCH.dark.value - 0.35 * S.dread + dawn * 2.4;
   const dk = TORCH.dark.value; // coloured street lamps fade out, the torch takes over
-  warm.intensity = 14 * S.power * (1 - 0.35 * dk) + (S.dread > 0.5 ? 3 : 0); pink.intensity = 9 * S.power * (1 - 0.85 * dk); teal.intensity = (7 + 2 * S.dread) * (1 - 0.85 * dk);
+  warm.intensity = 14 * S.power * (1 - 0.35 * dk) + (S.dread > 0.5 ? 3 : 0); pink.intensity = 9 * S.power * (1 - dk); teal.intensity = (7 + 2 * S.dread) * (1 - dk); warm.color.copy(LAMP).lerp(WHITE, dk);
   if (dawn) { const n = 1 - 0.85 * dawn; warm.intensity *= n; pink.intensity *= n; teal.intensity *= n; } // daylight takes over from the neon
   TORCH.gain.value = 1.35 * (S.dread > 0.05 && S.dread < 0.95 ? flick : 1);
   if (dk) { scene.fog.color.multiplyScalar(1 - 0.94 * dk); scene.background.copy(scene.fog.color); }
