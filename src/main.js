@@ -3,7 +3,7 @@ import { buildWorld, LENGTH } from "./world.js";
 import { THREATS, CHICKENS, citizen, safeLady, giantHen, cat, dispose } from "./cast.js";
 import { Sound } from "./audio.js";
 import { TORCH, lit } from "./torch.js";
-import { bandMember, NOBI, SANA, YUZUKI, PALE, MIZUKI } from "./friends.js";
+import { bandMember, NOBI, SANA, YUZUKI, PALE, MIZUKI, XIAOLI } from "./friends.js";
 
 const $ = (id) => document.getElementById(id);
 const rand = (a, b) => a + Math.random() * (b - a);
@@ -350,21 +350,24 @@ function updateDying(dt) {
 // ---- ending: the band comes to fetch him at dawn ----------------------
 // Seen through his own eyes until everyone has spoken; one blink later the camera has stepped back and he stands among them.
 const CREW = [ // x/f: where they stop in front of him, from: side they arrive from, gx/gz: place in the group picture
-  { id: SANA, x: -0.32, f: 2.7, from: -4.6, go: 1.0, sp: 2.3, gx: -0.62, gz: 0.1 },
-  { id: YUZUKI, x: 0.42, f: 2.8, from: 5, go: 1.5, sp: 2.2, gx: 0.62, gz: 0.1 },
-  { id: MIZUKI, x: -1.12, f: 3.5, from: -5.6, go: 2.1, sp: 1.9, gx: -1.4, gz: -0.25 },
-  { id: PALE, x: 1.12, f: 3.3, from: 5.8, go: 1.9, sp: 2.1, gx: 1.24, gz: -0.2 },
+  { id: SANA, x: 0, f: 2.7, from: -4.6, go: 1.0, sp: 2.3, gx: -0.95, gz: 0.1 },
+  { id: YUZUKI, x: 0.76, f: 3.35, from: 5, go: 1.5, sp: 2.2, gx: 0.92, gz: 0.1 },
+  { id: MIZUKI, x: -1.42, f: 4.0, from: -5.6, go: 2.1, sp: 1.9, gx: -1.55, gz: -0.25, wave: 1 },
+  { id: PALE, x: 1.4, f: 3.9, from: 5.8, go: 1.9, sp: 2.1, gx: 1.5, gz: -0.2, wave: 1 },
+  { id: XIAOLI, x: -0.8, f: 3.4, from: -5.4, go: 1.4, sp: 2.2, gx: -0.32, gz: 0 },
 ];
 const LINES = [
   { at: 3.7, d: 3.0, who: 0, name: "紗奈", key: "end_sana", txt: "搵到你喇，成晚去咗邊呀？" },
   { at: 6.9, d: 2.5, who: 1, name: "柚希", key: "end_yuzuki", txt: "行咗成晚，肚餓未呀？" },
   { at: 9.6, d: 3.0, who: 2, name: "水月", key: "end_mizuki", txt: "我一早推理到，你會喺天后廟。" },
-  { at: 12.8, d: 3.6, who: 3, name: "PALE", key: "end_pale", txt: "阿哥，天光喇，一齊去食早餐啦。" },
+  { at: 12.8, d: 3.7, who: 4, name: "小莉", key: "end_xiaoli", txt: "下次出街，記得帶埋電話呀。" },
+  { at: 16.7, d: 3.9, who: 3, name: "PALE", key: "end_pale", txt: "阿哥，天光喇，一齊去食早餐啦。" },
 ];
-const BLINK = 16.8, GROUP = BLINK + 0.45, CARD = GROUP + 3.4;
+const BLINK = 20.9, GROUP = BLINK + 0.45, CARD = GROUP + 3.4;
 const turnTo = (o, yaw, k) => { const d = Math.atan2(Math.sin(yaw - o.root.rotation.y), Math.cos(yaw - o.root.rotation.y)); o.root.rotation.y += d * k; };
 function startEnding() {
-  S.crew = CREW.map((c) => { const o = bandMember(c.id); o.root.position.set(c.from, 0, -S.p - c.f - 1.4); scene.add(o.root); return { ...c, x: c.x * (cam.aspect > 1 && Math.abs(c.x) > 1 ? 1.4 : 1), o, ph: 0 }; });
+  S.crew = CREW.map((c) => { const o = bandMember(c.id); o.root.position.set(c.from, 0, -S.p - c.f - 1.4); scene.add(o.root); const far = Math.abs(c.x) > 1; // upright phones: one even row further back, so nobody is cut off
+    return { ...c, x: cam.aspect < 0.8 ? Math.sign(c.x) * (far ? 1.36 : 0.7) : c.x * (cam.aspect > 1 && far ? 1.4 : 1), f: cam.aspect < 0.8 ? (c.x ? 4.2 : 3.9) : c.f, o, ph: 0 }; });
   S.nobi = bandMember(NOBI); S.nobi.root.visible = false; scene.add(S.nobi.root);
   S.line = 0; S.grouped = false; S.back = 0; S.tilt = 0;
 }
@@ -377,7 +380,7 @@ function updateEnding(dt) {
   const now = LINES[S.line - 1], talker = now && t < now.at + now.d - 0.35 && t < BLINK ? now.who : -1;
   S.lid = t < BLINK ? Math.max(0, S.lid - dt / 0.2) : t < GROUP ? clamp((t - BLINK) / 0.16) : clamp(1 - (t - GROUP) / 0.3);
   if (t >= GROUP && !S.grouped) { // swapped behind closed lids
-    S.grouped = true; S.back = 1.9; S.nobi.root.visible = true; S.nobi.root.position.set(0, 0, z0 - 2.5); S.nobi.root.rotation.y = 0.5;
+    S.grouped = true; S.back = cam.aspect < 0.8 ? 2.4 : 1.9; S.nobi.root.visible = true; S.nobi.root.position.set(0.3, 0, z0 - 2.5); S.nobi.root.rotation.y = 0.5;
     for (const c of S.crew) { c.o.root.position.set(c.gx, 0, z0 - 2.5 + c.gz); c.o.root.rotation.y = -c.gx * 0.16; stride(c.o, 0, 0); c.o.bodyPivot.position.y = 0; }
     snd.crow(0.3);
   }
@@ -396,10 +399,10 @@ function updateEnding(dt) {
     if (!S.grouped && talker >= 0 && i !== talker) { const s = S.crew[talker].o.root.position; look = clamp(Math.atan2(s.x - r.position.x, s.z - r.position.z) - r.rotation.y, -0.55, 0.55); }
     o.headPivot.rotation.y += (look - o.headPivot.rotation.y) * k; o.headPivot.rotation.x = i === talker ? Math.sin(t * 6) * 0.05 : 0;
     // 紗奈 waves as she arrives; in the picture the two at the ends wave, so no arm crosses a face
-    const wave = (i === 0 && t > 2.6 && t < 5.4) || (S.grouped && i > 1 && t < CARD + 1) ? 1 : 0;
+    const wave = (i === 0 && t > 2.6 && t < 5.4) || (S.grouped && c.wave && t < CARD + 1) ? 1 : 0;
     c.wv = (c.wv || 0) + (wave - (c.wv || 0)) * k;
     const arm = i % 2 ? o.armL : o.armR, side = i % 2 ? 1 : -1; // the outside arm
-    if (c.wv > 0.01) { arm.rotation.x = arm.rotation.x * (1 - c.wv); arm.rotation.z = side * c.wv * (2.45 + Math.sin(t * 9) * 0.22); } else arm.rotation.z = 0;
+    if (c.wv > 0.01) { arm.rotation.x = arm.rotation.x * (1 - c.wv); arm.rotation.z = side * c.wv * ((i ? 2.45 : 2.8) + Math.sin(t * 9) * 0.22); } else arm.rotation.z = 0;
   });
   if (S.grouped) { turnTo(S.nobi, 0, Math.min(1, dt * 4)); S.nobi.headPivot.rotation.y = Math.sin(clamp((t - GROUP - 0.8) / 1.6) * Math.PI) * -0.5; S.nobi.bodyPivot.position.y = Math.sin(t * 1.8 + 5) * 0.004; }
   if (t >= CARD && $("win").hidden) { $("win").hidden = false; $("replay").focus({ preventScroll: true }); }

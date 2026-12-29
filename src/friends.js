@@ -1,25 +1,27 @@
 import * as THREE from "three";
 import { BoneBuilder, VOXEL_MAT } from "./voxelRig.js";
 import { addShadow } from "./cast.js";
+import { buildXiaoli } from "./xiaoli.js";
 
 // Piece-for-piece port of the band from ShamShuiPoV4 VoxelCitizen.cpp (BuildAppearance) and VoxelLeadFace.h.
-// Do not restyle here: these are the story game's own models. 0 野比, 8 紗奈, 9 柚希, 10 PALE, 11 水月.
-export const NOBI = 0, SANA = 8, YUZUKI = 9, PALE = 10, MIZUKI = 11;
+// Do not restyle here: these are the story game's own models. 0 野比, 8 紗奈, 9 柚希, 10 PALE, 11 水月, 40 小莉 (xiaoli.js).
+export const NOBI = 0, SANA = 8, YUZUKI = 9, PALE = 10, MIZUKI = 11, XIAOLI = 40;
 const mul = (hex, f) => { const c = new THREE.Color(hex); c.r = Math.min(1, c.r * f); c.g = Math.min(1, c.g * f); c.b = Math.min(1, c.b * f); return "#" + c.getHexString(); };
 const SKIN = "#EABDA2", SHADE = "#CF9B85", SOLE = "#B3AFAE", IVORY = "#EEE7DD", IVORY2 = "#CFC6C4", DENIM = "#93AFC5";
 const NAVY = "#303C59", NAVY2 = "#4D5C7C", CARDI = "#B5A194", BROWN = "#655048";
 const HAIR = { [NOBI]: ["#29252B", "#44373C", "#352C32"], [SANA]: ["#CC8E92", "#EDB4B1", "#DEA1A4"], [YUZUKI]: ["#825A4E", "#B88D79", "#A47562"], [PALE]: ["#24232B", "#49444D", "#36323C"], [MIZUKI]: ["#7798CA", "#AEC7E8", "#94AFE0"] };
 
 export function bandMember(id) {
-  const sana = id === SANA, yuzu = id === YUZUKI, pale = id === PALE, mizu = id === MIZUKI, nobi = id === NOBI;
-  const [hair, hairL, hairM] = HAIR[id];
+  const sana = id === SANA, yuzu = id === YUZUKI, pale = id === PALE, mizu = id === MIZUKI, nobi = id === NOBI, xiao = id === XIAOLI;
+  const [hair, hairL, hairM] = HAIR[id] || [];
   const J = { body: [0, 0, 0], head: [0, 0, 112], armL: [0, -25, 101], armR: [0, 25, 101], legL: [0, -10, 62], legR: [0, 10, 62], mouth: [16.1, 0, 117] };
   const B = {}; for (const k in J) B[k] = new BoneBuilder(...J[k]);
   // positions below are relative to each joint, exactly as in the C++ (body is foot-relative, head is foot-relative too)
   const body = (c, x, y, z, a, b, d) => B.body.addUE(c, x, y, z, a, b, d), head = (c, x, y, z, a, b = a, d = a) => B.head.addUE(c, x, y, z, a, b, d);
   const limb = (k) => (c, x, y, z, a, b, d) => B[k].addUE(c, J[k][0] + x, J[k][1] + y, J[k][2] + z, a, b, d);
 
-  if (nobi) {
+  if (xiao) buildXiaoli({ body, head, limb });
+  else if (nobi) {
     const j = "#365B70", l = mul(j, 1.24), d = mul(j, 0.69), pants = "#414149", pantsL = "#53515B", tee = "#E4DDCF", shoe = "#EAE5DE", bag = "#302D35", edge = "#48434D";
     body(j, -2, 0, 83, 25, 38, 43); body(l, -1, 0, 102, 27, 36, 7); body(d, -2, 0, 62, 27, 38, 6); body(tee, 12, 0, 82, 4, 19, 42);
     body("#CEC7BD", 14.3, -7, 79, 1.5, 2, 29); body(l, 12, -15, 86, 6, 9, 37); body(j, 12, 15, 86, 6, 9, 37); body(d, 16, -12, 102, 7, 8, 10); body(l, 16, 12, 102, 7, 8, 10);
@@ -77,6 +79,7 @@ export function bandMember(id) {
     }
   }
 
+  if (!xiao) {
   // face
   head(SKIN, 0, 0, 133, 34, 40, 34); head(SKIN, 0, 0, 116, 30, 32, 6); head(SHADE, -1, 0, 112, 20, 23, 3);
   for (const s of [-1, 1]) {
@@ -87,7 +90,6 @@ export function bandMember(id) {
     head("#D29C91", 17.8, s * 14, 122, 1, 6, 2.5); head(hair, 18, s * 10, 138, 2, 10, 3);
   }
   head(SHADE, 18.8, 0, 123, 2, 3, 3);
-  B.mouth.addUE("#B78278", 16.1, 0, 117, 2, 5, 1.6); // the one original mouth block; talking only stretches it
 
   // cube-lock hair
   const C = 5.4;
@@ -119,6 +121,9 @@ export function bandMember(id) {
     }
     head("#DFC18D", 5, 38, 154, 5, 4, 14); head("#DFC18D", 7, 37, 148, 9, 5, 5);
   }
+
+  }
+  B.mouth.addUE("#B78278", 16.1, 0, 117, 2, 5, 1.6); // the one original mouth block; talking only stretches it
 
   const o = { root: new THREE.Group(), bodyPivot: new THREE.Group() };
   o.root.add(o.bodyPivot);
