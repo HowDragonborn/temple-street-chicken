@@ -12,6 +12,7 @@
   - 有嘢埋身 `assets/music/near.mp3`：[Eyes in the Shadows](https://opengameart.org/content/eyes-in-the-shadows)（Tsorthan Grove），削走高音，留位俾腳步同呼吸聲
   - 接駁循環：`tools/bake_music.py`
 - 名：開始畫面可以填，最多 10 個字，只存喺玩家自己個瀏覽器。會出現喺結果、抄低嘅成績，同合眼嗰陣嚇佢
+- 人數：開始畫面顯示幾多人玩過。公開版每個瀏覽器第一次撳開始計一次，用 [Abacus](https://v2.jasoncameron.dev/abacus/) 免費計數，唔會傳個名或者成績。服務壞咗就收起，照玩到
 - 時間：全程最多 240 秒（`LIMIT`）
 - 判定：現形之後望太耐會死；合咗眼，佢未走就開眼會死。音樂盒同街市聲返嚟先係安全。連續合眼 9 秒會撞到檔口，被迫開眼
 - `?qa=1` 會開測試用嘅 `window.__jiu`

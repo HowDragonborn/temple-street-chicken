@@ -468,7 +468,28 @@ function readName() {
   try { localStorage.setItem("jiu-gai-name", S.name); } catch { /* private mode */ }
 }
 $("name").addEventListener("keydown", (e) => { if (e.key === "Enter" && !e.isComposing && !$("start").disabled) $("start").click(); });
+// ---- how many people have played ---------------------------------------
+// One anonymous +1 per browser, public site only. No name or score is sent; the game never waits for it.
+const TALLY = "https://abacus.jasoncameron.dev", TALLY_KEY = "c9b5e22a6ef515ae115b3553/players";
+const tallyOn = location.hostname === "howdragonborn.github.io";
+async function tally(op) {
+  try {
+    const r = await fetch(`${TALLY}/${op}/${TALLY_KEY}`, { signal: AbortSignal.timeout(6000), referrerPolicy: "no-referrer", credentials: "omit", cache: "no-store" });
+    const { value } = await r.json();
+    if (!r.ok || !(value > 0)) return false;
+    $("crowd").textContent = `已經有 ${value.toLocaleString("en")} 人叫過雞`; $("crowd").hidden = false;
+    return true;
+  } catch { return false; }
+}
+async function countMe() {
+  if (!tallyOn || S.counted) return;
+  S.counted = true;
+  try { if (localStorage.getItem("jiu-gai-counted")) return; } catch { return; } // cannot remember, so do not count twice
+  if (await tally("hit")) try { localStorage.setItem("jiu-gai-counted", "1"); } catch { /* private mode */ }
+}
+if (tallyOn) tally("get");
 function begin(section, keep) {
+  countMe();
   readName();
   snd.unlock(); snd.resume(); snd.setScore(1); clearLive(); clearText();
   if (S.finalHen) { dispose(S.finalHen); S.finalHen = null; }

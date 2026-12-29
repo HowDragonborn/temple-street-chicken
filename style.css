@@ -33,6 +33,7 @@ h1 span:last-child{animation:buzz 5s infinite steps(1)}
 h2{margin:0;font:900 clamp(34px,9vw,58px)/1.15 "Noto Serif HK","Songti TC","PMingLiU",serif;color:var(--ink)}
 .lead{font-size:19px;font-weight:700}
 .how{opacity:.88}.how b{color:var(--gold)}
+#crowd{font-weight:700;color:var(--gold)}
 .warn{font-size:14px;opacity:.75}
 .main{background:#c02a1e;border:0;color:#fff6e8;font-size:23px;font-weight:900;min-height:62px;padding:8px 46px;box-shadow:0 0 34px #ff3a2466,inset 0 0 0 2px #ffd98a}
 .main:hover{background:#d83526}.main:disabled{opacity:.6}
