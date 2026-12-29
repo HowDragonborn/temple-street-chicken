@@ -11,14 +11,20 @@ const SKIN = "#EABDA2", SHADE = "#CF9B85", SOLE = "#B3AFAE", IVORY = "#EEE7DD", 
 const NAVY = "#303C59", NAVY2 = "#4D5C7C", CARDI = "#B5A194", BROWN = "#655048";
 const HAIR = { [NOBI]: ["#29252B", "#44373C", "#352C32"], [SANA]: ["#CC8E92", "#EDB4B1", "#DEA1A4"], [YUZUKI]: ["#825A4E", "#B88D79", "#A47562"], [PALE]: ["#24232B", "#49444D", "#36323C"], [MIZUKI]: ["#7798CA", "#AEC7E8", "#94AFE0"] };
 
-export function bandMember(id) {
+// seated = the same blocks with a knee and an elbow cut into them, for sitting at a table
+export function bandMember(id, seated = false) {
   const sana = id === SANA, yuzu = id === YUZUKI, pale = id === PALE, mizu = id === MIZUKI, nobi = id === NOBI, xiao = id === XIAOLI;
   const [hair, hairL, hairM] = HAIR[id] || [];
   const J = { body: [0, 0, 0], head: [0, 0, 112], armL: [0, -25, 101], armR: [0, 25, 101], legL: [0, -10, 62], legR: [0, 10, 62], mouth: [16.1, 0, 117] };
   const B = {}; for (const k in J) B[k] = new BoneBuilder(...J[k]);
   // positions below are relative to each joint, exactly as in the C++ (body is foot-relative, head is foot-relative too)
   const body = (c, x, y, z, a, b, d) => B.body.addUE(c, x, y, z, a, b, d), head = (c, x, y, z, a, b = a, d = a) => B.head.addUE(c, x, y, z, a, b, d);
-  const limb = (k) => (c, x, y, z, a, b, d) => B[k].addUE(c, J[k][0] + x, J[k][1] + y, J[k][2] + z, a, b, d);
+  const CUT = seated ? { armL: 24, armR: 24, legL: 31, legR: 31 } : {};
+  for (const k in CUT) B[k + "2"] = new BoneBuilder(J[k][0], J[k][1], J[k][2] - CUT[k]);
+  const limb = (k) => (c, x, y, z, a, b, d) => {
+    const put = (n, hi, lo) => B[n].addUE(c, J[k][0] + x, J[k][1] + y, J[k][2] + (hi + lo) / 2, a, b, hi - lo), hi = z + d / 2, lo = z - d / 2, cut = -CUT[k];
+    if (!seated || lo >= cut) put(k, hi, lo); else if (hi <= cut) put(k + "2", hi, lo); else { put(k, hi, cut - 6); put(k + "2", cut, lo); }
+  };
 
   if (xiao) buildXiaoli({ body, head, limb });
   else if (nobi) {
@@ -131,6 +137,7 @@ export function bandMember(id) {
     const g = (o[name] = new THREE.Group()), [x, y, z] = J[k];
     g.position.set(-y * 0.01, z * 0.01, x * 0.01); g.add(B[k].build(VOXEL_MAT)); (k.startsWith("leg") ? o.root : o.bodyPivot).add(g);
   }
+  for (const k in CUT) { const g = (o[k + "2"] = new THREE.Group()); g.position.y = -CUT[k] * 0.01; g.add(B[k + "2"].build(VOXEL_MAT)); o[k].add(g); }
   o.mouth = B.mouth.build(VOXEL_MAT); o.mouth.position.set(0, 0.05, 0.161); o.headPivot.add(o.mouth);
   o.talk = (v) => { o.mouth.scale.y = 1 + v * 2.6; o.mouth.position.z = 0.161 + (v > 0.02 ? 0.012 : 0); };
   addShadow(o.root);

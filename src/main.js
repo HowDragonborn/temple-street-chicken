@@ -4,6 +4,7 @@ import { THREATS, CHICKENS, citizen, safeLady, giantHen, cat, dispose } from "./
 import { Sound } from "./audio.js";
 import { TORCH, lit } from "./torch.js";
 import { bandMember, NOBI, SANA, YUZUKI, PALE, MIZUKI, XIAOLI } from "./friends.js";
+import { breakfast, SEAT_OF } from "./breakfast.js";
 
 const $ = (id) => document.getElementById(id);
 const rand = (a, b) => a + Math.random() * (b - a);
@@ -363,22 +364,28 @@ const LINES = [
   { at: 12.8, d: 3.7, who: 4, name: "小莉", key: "end_xiaoli", txt: "下次出街，記得帶埋電話呀。" },
   { at: 16.7, d: 3.9, who: 3, name: "PALE", key: "end_pale", txt: "阿哥，天光喇，一齊去食早餐啦。" },
 ];
-const BLINK = 20.9, GROUP = BLINK + 0.45, CARD = GROUP + 3.4;
+const BLINK = 20.9, GROUP = BLINK + 0.45, BLINK2 = GROUP + 3.3, TABLE = BLINK2 + 0.45, CARD = TABLE + 9.4;
+const MEAL = [ // seconds after sitting down
+  { at: 0.8, d: 2.3, who: SEAT_OF[YUZUKI], name: "柚希", key: "eat_yuzuki", txt: "終於有得食喇！" },
+  { at: 3.3, d: 3.2, who: SEAT_OF[MIZUKI], name: "水月", key: "eat_mizuki", txt: "根據我推理，今餐野比請。" },
+  { at: 6.7, d: 2.6, who: SEAT_OF[NOBI], name: "野比", key: "eat_nobi", txt: "吓？又係我？" },
+];
 const turnTo = (o, yaw, k) => { const d = Math.atan2(Math.sin(yaw - o.root.rotation.y), Math.cos(yaw - o.root.rotation.y)); o.root.rotation.y += d * k; };
 function startEnding() {
   S.crew = CREW.map((c) => { const o = bandMember(c.id); o.root.position.set(c.from, 0, -S.p - c.f - 1.4); scene.add(o.root); const far = Math.abs(c.x) > 1; // upright phones: one even row further back, so nobody is cut off
     return { ...c, x: cam.aspect < 0.8 ? Math.sign(c.x) * (far ? 1.36 : 0.7) : c.x * (cam.aspect > 1 && far ? 1.4 : 1), f: cam.aspect < 0.8 ? (c.x ? 4.2 : 3.9) : c.f, o, ph: 0 }; });
   S.nobi = bandMember(NOBI); S.nobi.root.visible = false; scene.add(S.nobi.root);
-  S.line = 0; S.grouped = false; S.back = 0; S.tilt = 0;
+  S.line = 0; S.grouped = false; S.back = 0; S.tilt = 0; S.meal = null; S.bite = 0;
 }
-function endEnding() { for (const c of S.crew || []) dispose(c.o); if (S.nobi) dispose(S.nobi); S.crew = S.nobi = null; S.back = S.tilt = 0; }
-function skipEnding() { if (S.winT < 1.5) return; if (S.winT < BLINK) { S.winT = BLINK; S.line = LINES.length; clearText(); } else if (S.winT > GROUP + 0.6 && S.winT < CARD) S.winT = CARD; }
+function endEnding() { for (const c of S.crew || []) dispose(c.o); if (S.nobi) dispose(S.nobi); if (S.meal) dispose(S.meal); S.crew = S.nobi = S.meal = null; S.back = S.tilt = 0; }
+function skipEnding() { if (S.winT < 1.5) return; if (S.winT < BLINK) { S.winT = BLINK; S.line = LINES.length; clearText(); } else if (S.winT > GROUP + 0.6 && S.winT < BLINK2) S.winT = BLINK2; else if (S.winT > TABLE + 0.6 && S.winT < CARD) { S.winT = CARD; S.bite = MEAL.length; clearText(); } }
 function updateEnding(dt) {
   const t = S.winT, z0 = -S.p, k = Math.min(1, dt * 7);
   const L = LINES[S.line];
   if (L && t >= L.at) { caption(L.name, L.txt, L.d); snd.say(L.key, { pan: S.crew[L.who].x * 0.4, v: 1.1 }); S.line++; }
   const now = LINES[S.line - 1], talker = now && t < now.at + now.d - 0.35 && t < BLINK ? now.who : -1;
-  S.lid = t < BLINK ? Math.max(0, S.lid - dt / 0.2) : t < GROUP ? clamp((t - BLINK) / 0.16) : clamp(1 - (t - GROUP) / 0.3);
+  S.lid = t < BLINK ? Math.max(0, S.lid - dt / 0.2) : t < GROUP ? clamp((t - BLINK) / 0.16) : t < BLINK2 ? clamp(1 - (t - GROUP) / 0.3) : t < TABLE ? clamp((t - BLINK2) / 0.16) : clamp(1 - (t - TABLE) / 0.3);
+  if (t >= TABLE) return updateMeal(t - TABLE, t);
   if (t >= GROUP && !S.grouped) { // swapped behind closed lids
     S.grouped = true; S.back = cam.aspect < 0.8 ? 2.4 : 1.9; S.nobi.root.visible = true; S.nobi.root.position.set(0.3, 0, z0 - 2.5); S.nobi.root.rotation.y = 0.5;
     for (const c of S.crew) { c.o.root.position.set(c.gx, 0, z0 - 2.5 + c.gz); c.o.root.rotation.y = -c.gx * 0.16; stride(c.o, 0, 0); c.o.bodyPivot.position.y = 0; }
@@ -405,6 +412,16 @@ function updateEnding(dt) {
     if (c.wv > 0.01) { arm.rotation.x = arm.rotation.x * (1 - c.wv); arm.rotation.z = side * c.wv * ((i ? 2.45 : 2.8) + Math.sin(t * 9) * 0.22); } else arm.rotation.z = 0;
   });
   if (S.grouped) { turnTo(S.nobi, 0, Math.min(1, dt * 4)); S.nobi.headPivot.rotation.y = Math.sin(clamp((t - GROUP - 0.8) / 1.6) * Math.PI) * -0.5; S.nobi.bodyPivot.position.y = Math.sin(t * 1.8 + 5) * 0.004; }
+}
+function updateMeal(m, t) {
+  if (!S.meal) { // sat down behind closed lids
+    S.meal = breakfast(); S.meal.root.position.z = -S.p - 4.2; scene.add(S.meal.root); S.back = cam.aspect < 0.8 ? 0.45 : -0.75;
+    for (const c of [...S.crew.map((x) => x.o), S.nobi]) c.root.visible = false;
+  }
+  const L = MEAL[S.bite];
+  if (L && m >= L.at) { caption(L.name, L.txt, L.d); snd.say(L.key, { pan: S.meal.people[L.who].o.root.position.x * 0.35, v: 1.1 }); S.bite++; }
+  const now = MEAL[S.bite - 1], on = now && m >= now.at && m < now.at + now.d - 0.35;
+  S.meal.update(m, on ? now.who : -1, m > 8.4 && m < 9.8);
   if (t >= CARD && $("win").hidden) { $("win").hidden = false; $("replay").focus({ preventScroll: true }); }
   S.tilt = ease(clamp((t - CARD) / 1.1));
 }
@@ -486,8 +503,8 @@ function step(dt) {
   const f = ease(S.turn), dkNow = clamp(f * 1.6);
   if (TORCH.dark.value < 0.5 && dkNow >= 0.5 && S.mode === "walk") snd.hiss({ f: 2600, to: 1800, d: 0.04, v: 0.35 }); // click
   TORCH.dark.value = dkNow;
-  cam.position.set(CAM_X * f + S.kick * 0.18 * f, (title ? 1.6 : EYE) + Math.abs(Math.sin(S.t * 4.36)) * 0.03 * bob + Math.sin(S.t * 83) * 0.03 * sh, -S.p + S.lead + (S.back || 0) + Math.sin(S.t * 4.36) * 0.022 * bob + Math.sin(S.t * 71) * 0.03 * sh);
-  cam.rotation.set((title ? (cam.aspect > 1.2 ? 0.4 : 0.27) : 0.01) - S.kick * 0.03 + (S.mode === "win" ? (S.grouped ? 0.05 - S.tilt * (cam.aspect < 0.8 ? 0.42 : 0.3) : 0.02) : 0), FACING * f + Math.sin(S.t * 0.35) * 0.02, Math.sin(S.t * 2.8) * 0.004 * bob, "YXZ");
+  cam.position.set(CAM_X * f + S.kick * 0.18 * f, (title ? 1.6 : S.meal ? 2.0 : EYE) + Math.abs(Math.sin(S.t * 4.36)) * 0.03 * bob + Math.sin(S.t * 83) * 0.03 * sh, -S.p + S.lead + (S.back || 0) + Math.sin(S.t * 4.36) * 0.022 * bob + Math.sin(S.t * 71) * 0.03 * sh);
+  cam.rotation.set((title ? (cam.aspect > 1.2 ? 0.4 : 0.27) : 0.01) - S.kick * 0.03 + (S.mode === "win" ? (S.grouped ? (S.meal ? -0.28 : 0.05) - S.tilt * (cam.aspect < 0.8 ? 0.42 : 0.3) : 0.02) : 0), FACING * f + Math.sin(S.t * 0.35) * 0.02, Math.sin(S.t * 2.8) * 0.004 * bob, "YXZ");
   const cz = cam.position.z, mix = (a, b) => a + (b - a) * f;
   warm.position.set(mix(0.6, CAM_X - 0.85), 2.7, cz - mix(2.4, 0.5)); pink.position.set(mix(-2.2, CAM_X - 1.75), 3, cz - mix(6, 3.6)); teal.position.set(mix(2.4, CAM_X - 1.75), 2.6, cz - mix(9, -3.2));
 

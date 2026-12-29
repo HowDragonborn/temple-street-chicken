@@ -13,7 +13,7 @@
   - 接駁循環：`tools/bake_music.py`
 - 名：開始畫面可以填，最多 10 個字，只存喺玩家自己個瀏覽器。會出現喺結果、抄低嘅成績，同合眼嗰陣嚇佢
 - 人數：開始畫面顯示幾多人玩過。公開版每個瀏覽器第一次撳開始計一次，用 [Abacus](https://v2.jasoncameron.dev/abacus/) 免費計數，唔會傳個名或者成績。服務壞咗就收起，照玩到
-- 過關結局：天光，紗奈、柚希、小莉、水月、PALE 行埋嚟搵主角，講完眨一眨眼就見到連野比六個人企埋一齊。`src/friends.js` 同 `src/xiaoli.js` 逐件跟《人生就是飛天御劍流》`VoxelCitizen.cpp`、`Act4CastAppearance.cpp` 嘅原裝模型，唔好喺度改樣。撳一下可以跳過
+- 過關結局：天光，紗奈、柚希、小莉、水月、PALE 行埋嚟搵主角，講完眨一眨眼就見到連野比六個人企埋一齊，再眨眼就去咗大牌檔圍枱食早餐（`src/breakfast.js`）。`src/friends.js` 同 `src/xiaoli.js` 逐件跟《人生就是飛天御劍流》`VoxelCitizen.cpp`、`Act4CastAppearance.cpp` 嘅原裝模型，唔好喺度改樣。每撳一下跳過一段
 - 時間：全程最多 240 秒（`LIMIT`）
 - 判定：現形之後望太耐會死；合咗眼，佢未走就開眼會死。音樂盒同街市聲返嚟先係安全。連續合眼 9 秒會撞到檔口，被迫開眼
 - `?qa=1` 會開測試用嘅 `window.__jiu`
