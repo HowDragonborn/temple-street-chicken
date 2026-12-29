@@ -359,7 +359,7 @@ const LINES = [
   { at: 3.7, d: 3.0, who: 0, name: "紗奈", key: "end_sana", txt: "搵到你喇，成晚去咗邊呀？" },
   { at: 6.9, d: 2.5, who: 1, name: "柚希", key: "end_yuzuki", txt: "行咗成晚，肚餓未呀？" },
   { at: 9.6, d: 3.0, who: 2, name: "水月", key: "end_mizuki", txt: "我一早推理到，你會喺天后廟。" },
-  { at: 12.8, d: 3.6, who: 3, name: "PALE", key: "end_pale", txt: "阿哥，天光喇，一齊返屋企啦。" },
+  { at: 12.8, d: 3.6, who: 3, name: "PALE", key: "end_pale", txt: "阿哥，天光喇，一齊去食早餐啦。" },
 ];
 const BLINK = 16.8, GROUP = BLINK + 0.45, CARD = GROUP + 3.4;
 const turnTo = (o, yaw, k) => { const d = Math.atan2(Math.sin(yaw - o.root.rotation.y), Math.cos(yaw - o.root.rotation.y)); o.root.rotation.y += d * k; };
