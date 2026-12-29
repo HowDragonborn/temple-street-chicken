@@ -1,5 +1,9 @@
-// Everything except the Cantonese lines is synthesised, so the page stays small.
+// Cantonese lines are clips, the two scores are downloaded CC0 tracks (see README), the rest is synthesised.
 const VOICES = ["lady_1", "lady_2", "fortune", "vendor_1", "vendor_2", "vendor_3", "lie_1", "lie_2", "lie_3", "skin_bait", "fake_bait"];
+// walk = the score you hear while it is safe, near = what is left under a threat. Its swap back is the all-clear.
+// Each file is a seamless period followed by its own first second, so the loop points survive mp3 padding.
+const SCORES = { walk: { vol: 0.62 }, near: { vol: 0.2 } };
+const LOOP = { walk: 130.7638, near: 61.9995 }; // seconds, printed by tools/bake_music.py
 const PENTA = [0, 2, 4, 7, 9, 12, 14, 16];
 
 export class Sound {
@@ -23,6 +27,13 @@ export class Sound {
     for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
     this.noise = n;
     this.#ambience();
+    this.score = bus(1); this.scores = {};
+    for (const k of Object.keys(SCORES)) {
+      const g = (this.scores[k] = c.createGain()); g.gain.value = k === "walk" ? SCORES[k].vol : 0; g.connect(this.score);
+      fetch(`./assets/music/${k}.mp3`).then((r) => (r.ok ? r.arrayBuffer() : Promise.reject(r.status))).then((b) => c.decodeAudioData(b)).then((b) => {
+        const s = c.createBufferSource(); s.buffer = b; s.loop = true; s.loopStart = 0.5; s.loopEnd = 0.5 + LOOP[k]; s.connect(g); s.start(0, 0.5);
+      }).catch((e) => console.warn("music", k, e));
+    }
     for (const k of VOICES) {
       fetch(`./assets/voices/${k}.mp3`).then((r) => (r.ok ? r.arrayBuffer() : Promise.reject(r.status)))
         .then((b) => c.decodeAudioData(b)).then((b) => { this.buf[k] = b; }).catch((e) => console.warn("voice", k, e));
@@ -55,9 +66,14 @@ export class Sound {
   setDread(v) {
     if (!this.ctx) return;
     const t = this.ctx.currentTime;
-    this.street.gain.setTargetAtTime(1 - 0.97 * v, t, v > 0.5 ? 0.25 : 0.35);
-    this.dread.gain.setTargetAtTime(v * 0.55, t, 0.3);
+    this.street.gain.setTargetAtTime(0.45 * (1 - 0.97 * v), t, v > 0.5 ? 0.25 : 0.35);
+    this.dread.gain.setTargetAtTime(v * 0.45, t, 0.3);
+    this.scores.walk.gain.setTargetAtTime(SCORES.walk.vol * (1 - v) ** 2, t, v > 0.5 ? 0.16 : 0.4);
+    this.scores.near.gain.setTargetAtTime(SCORES.near.vol * v, t, 0.5);
   }
+
+  // dawn: the score lets go of you
+  setScore(v) { if (this.ctx) this.score.gain.setTargetAtTime(v, this.ctx.currentTime, 0.7); }
 
   tone(o) {
     if (!this.ctx) return;
@@ -143,16 +159,5 @@ export class Sound {
       this.hiss({ ...D, f: 700, to: 300, q: 2, d: 0.6, a: 0.2, v: 0.2 * v, t: 0.6 }); gap = 1.2;
     }
     this.next[kind] = now + gap;
-  }
-
-  // faraway plucked tune, original and generated as you walk
-  music(now) {
-    if (!this.ctx || now < (this.next.m || 0)) return;
-    this.deg = Math.max(0, Math.min(7, (this.deg ?? 3) + Math.floor(Math.random() * 5) - 2));
-    const f = 293.7 * 2 ** (PENTA[this.deg] / 12), long = Math.random() < 0.25;
-    this.tone({ type: "triangle", f, d: 0.9, v: 0.07, dest: this.street, pan: 0.3, lp: 1800 });
-    if (long) for (let i = 1; i < 5; i++) this.tone({ type: "triangle", f, d: 0.4, t: i * 0.09, v: 0.035, dest: this.street, pan: 0.3, lp: 1800 });
-    if (Math.random() < 0.2) this.tone({ type: "sawtooth", f: f / 2, to: f / 2 * 1.01, d: 1.6, a: 0.3, v: 0.035, dest: this.street, pan: 0.4, lp: 1100, vib: [5.5, 5] });
-    this.next.m = now + (long ? 0.9 : Math.random() < 0.4 ? 0.23 : 0.46);
   }
 }

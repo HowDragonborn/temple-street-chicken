@@ -1,9 +1,12 @@
 import * as THREE from "three";
+import { TORCH, lit } from "./torch.js";
 
 // Temple Street night market. The street runs along -Z; distance walked p => z = -p.
 // All static boxes carry baked lamp light in vertex colours, so phones only draw flat colour.
 export const LENGTH = 212;
 const CHUNK = 24;
+const WALL = 8.4;  // building line; the walk runs between it and the backs of the left stalls
+const FRONT = 8.2; // left shopfront plane
 
 export function rng(seed) {
   let s = seed >>> 0;
@@ -49,7 +52,9 @@ class Baker {
     this.boxes.push([x, y, z, w, h, d, hex, e]);
   }
   shade(x, y, z, n) {
-    let r = 0.035, g = 0.034, b = 0.075;
+    // the walk is lit by the torch alone, so its surfaces keep an even base with less lamp colour
+    const back = x < -4.2 && y < 4.5, k = back ? 0.4 : 1;
+    let r = back ? 0.4 : 0.035, g = back ? 0.4 : 0.034, b = back ? 0.42 : 0.075;
     const list = this.lights.get(Math.floor(z / 4));
     if (list) {
       for (const L of list) {
@@ -58,7 +63,7 @@ class Baker {
         if (d > L.range) continue;
         const nl = Math.max(0.12, (dx * n[0] + dy * n[1] + dz * n[2]) / d);
         const f = (1 - d / L.range) ** 2 * nl * 1.6;
-        r += L.r * f; g += L.g * f; b += L.b * f;
+        r += L.r * f * k; g += L.g * f * k; b += L.b * f * k;
       }
     }
     return [r, g, b];
@@ -157,6 +162,7 @@ const HSIGNS = [
   ["煲仔飯", "即叫即煲", "#2c1203", "#ffc04a", "#ff4a38"], ["財記海鮮", "大排檔", "#04212b", "#5cf0ff", "#ff7ad9"],
   ["百貨平賣", "樣樣十蚊", "#2a0508", "#ffe08a", "#ff4a38"], ["涼茶舖", "廿四味", "#05240f", "#8dff9a", "#ffd35c"],
   ["勝利波鞋", "", "#08122e", "#9dbcff", "#ff5a4a"], ["雀仔玩具", "", "#240829", "#ff9ae8", "#6be6ff"],
+  ["雞記燒臘", "斬料", "#2a0508", "#ffd35c", "#ff4a38"], ["大光電器", "", "#04152d", "#8fe0ff", "#ffd35c"],
 ];
 
 export function buildWorld(scene) {
@@ -168,13 +174,83 @@ export function buildWorld(scene) {
   const vendors = [];
   const bulb = "#ffc27a";
 
+  // --- shopfronts behind the left stalls: what you look into all night --
+  const keepers = [];
+  let bag = [];
+  const b = (d, y, z, dd, h, w, hex, e = 0) => K.box(-(FRONT + d), y, z, dd, h, w, hex, e); // d = metres into the shop
+  function shop(z0, W) {
+    if (!bag.length) { bag = [0, 1, 2, 3, 4, 5, 6, 7, 8]; for (let i = 8; i > 0; i--) { const j = Math.floor(R() * (i + 1)); [bag[i], bag[j]] = [bag[j], bag[i]]; } }
+    const kind = bag.pop(), cz = z0 - W / 2, z1 = z0 - W, h = HSIGNS[kind === 8 ? Math.floor(R() * 6) : kind];
+    const span = (n, f, m = 0.35) => { for (let i = 0; i < n; i++) f(z0 - m - ((W - m * 2) * (i + 0.5)) / n, i); };
+    // fascia, low enough to read from the pavement
+    const fw = Math.min(W - 0.3, 3.7), fh = fw * 0.23;
+    b(-0.32, 2.98, cz, 0.12, fh + 0.1, fw + 0.1, "#15131a");
+    signs.push({ kind: "f", side: -1, def: h, x: -(FRONT - 0.4), y: 2.98, z: cz, w: fw, h: fh, base: kind === 8 ? 0.3 : 0.9 });
+    b(0.2, 1.3, z0 + 0.02, 0.5, 2.6, 0.12, "#b7ab98"); b(0.2, 1.3, z1 - 0.02, 0.5, 2.6, 0.12, "#b7ab98");
+    if (kind === 8) { // closed for the night
+      for (let i = 0; i < 9; i++) b(0.1 + (i % 2) * 0.05, 0.16 + i * 0.29, cz, 0.1, 0.27, W, "#6f8794");
+      b(0.0, 1.35, cz + 0.5, 0.03, 0.7, 0.5, "#e8dcc0"); b(-0.02, 1.45, cz + 0.5, 0.03, 0.3, 0.36, "#c23a34");
+      K.light(-(FRONT - 1.4), 2.6, cz, "#9fc4ff", 0.8, 4.5, 0);
+    } else {
+      const wall = ["#bcd8c8", "#9ec8d8", "#ffe2b0", "#8fc0a0", "#dfe4ea", "#f0c8dc", "#ffd9b0", "#5f7898"][kind], lamp = kind === 1 || kind === 7 ? "#bfe6ff" : "#ffdca8";
+      b(3.05, 1.4, cz, 0.1, 2.8, W, wall, kind === 7 ? 0.2 : 0.42);
+      for (const q of [z0 - 0.02, z1 + 0.02]) for (let d = 0.6; d < 3; d += 0.8) b(d, 1.4, q, 0.8, 2.8, 0.06, wall);
+      for (let d = 0.3; d < 3; d += 0.6) for (let q = z0 - 0.3, i = 0; q > z1; q -= 0.6, i++) b(d + 0.1, 0.01, q, 0.59, 0.06, 0.59, (i + Math.round(d / 0.6)) % 2 ? "#a89c8c" : "#7d8288");
+      b(1.5, 2.72, cz, 3.0, 0.08, W, "#8f8a80"); b(1.3, 2.64, cz, 0.12, 0.05, W * 0.6, "#fff4d8", 1.5);
+      K.light(-(FRONT + 1.1), 2.35, cz, lamp, 1.5, 5, 0.5);
+      K.light(-(FRONT - 1.3), 2.3, cz, lamp, 1.0, 4.4, 0);
+      if (kind === 0) { // claypot rice: tables, stools, menu strips
+        span(Math.round(W / 1.5), (q) => { b(1.3, 0.72, q, 0.8, 0.05, 0.8, "#efe8d8"); b(1.3, 0.36, q, 0.08, 0.7, 0.08, "#8f9498"); b(1.3, 0.82, q, 0.3, 0.14, 0.3, "#8a5a3c"); b(0.65, 0.23, q, 0.34, 0.46, 0.34, "#d8453a"); b(2.0, 0.23, q, 0.34, 0.46, 0.34, "#3a78c2"); steam.push([-(FRONT + 1.3), 0.95, q]); });
+        span(Math.round(W / 0.42), (q, i) => { b(2.97, 1.95, q, 0.04, 0.75, 0.26, i % 2 ? "#ffe08a" : "#e8574a", 0.6); b(2.94, 1.95, q, 0.02, 0.5, 0.05, "#2a1a14"); });
+      } else if (kind === 1) { // live seafood tanks
+        for (const y of [0.55, 1.35]) span(Math.max(2, Math.round(W / 1.2)), (q) => { b(0.75, y, q, 0.7, 0.6, 1.0, "#3fb8d0", 0.55); b(0.75, y - 0.36, q, 0.8, 0.08, 1.1, "#c8d0d4"); b(0.75, y + 0.33, q, 0.8, 0.05, 1.1, "#c8d0d4"); for (let i = 0; i < 4; i++) b(0.38, y - 0.18 + R() * 0.4, q - 0.4 + R() * 0.8, 0.05, 0.09, 0.2, pick(["#ff8a4a", "#f0e0c0", "#d8483a", "#3a5a6a"]), 0.8); });
+        span(Math.round(W / 0.7), (q) => b(-0.25, 0.14, q, 0.45, 0.28, 0.55, pick(["#d8453a", "#3a78c2", "#e8e4da"])));
+      } else if (kind === 2) { // everything for ten dollars
+        for (let l = 0; l < 5; l++) { b(2.6, 0.3 + l * 0.5, cz, 0.6, 0.05, W - 0.3, "#8a6a4a"); span(Math.round(W / 0.42), (q) => { const t = 0.2 + R() * 0.2; b(2.5, 0.33 + l * 0.5 + t / 2, q, 0.36, t, 0.32, pick(["#c94f3c", "#e0a63a", "#3f8f7a", "#e8e0d0", "#4a6fa8", "#d88ab0"])); }); }
+        span(Math.round(W / 0.5), (q) => { b(0.6, 0.35, q, 0.7, 0.7, 0.46, "#c8b48c"); b(0.55, 0.78, q, 0.5, 0.18, 0.36, pick(["#e8574a", "#f0b23c", "#58a86a", "#4a86c9"])); });
+      } else if (kind === 3) { // herbal tea: urns and bowls
+        b(0.6, 0.5, cz, 0.7, 1.0, W - 0.9, "#7a4a2c"); b(0.6, 1.02, cz, 0.8, 0.05, W - 0.8, "#e8d8b0");
+        span(Math.round(W / 0.34), (q) => { b(0.35, 1.09, q, 0.18, 0.08, 0.18, "#f0ead8"); b(0.35, 1.13, q, 0.14, 0.02, 0.14, "#3a2012"); });
+        span(3, (q) => { b(1.7, 1.2, q, 0.6, 0.8, 0.6, "#e0a03a"); b(1.7, 1.7, q, 0.4, 0.2, 0.4, "#ffc85a"); b(1.7, 1.86, q, 0.12, 0.12, 0.12, "#ffe08a"); b(1.38, 1.0, q, 0.12, 0.08, 0.08, "#ffe08a"); b(1.7, 0.4, q, 0.7, 0.8, 0.7, "#6a3a24"); steam.push([-(FRONT + 1.7), 1.95, q]); });
+      } else if (kind === 4) { // trainers, wall to wall
+        for (let l = 0; l < 5; l++) { b(2.7, 0.45 + l * 0.44, cz, 0.4, 0.04, W - 0.3, "#f0f0f0"); span(Math.round(W / 0.44), (q) => { const c = pick(["#f4f4f4", "#e23a30", "#3a78d8", "#2a2a34", "#f0c23a", "#4ab07a"]); for (const o of [-0.08, 0.08]) { b(2.6, 0.51 + l * 0.44, q + o, 0.3, 0.05, 0.11, "#fff"); b(2.62, 0.57 + l * 0.44, q + o, 0.26, 0.08, 0.1, c); b(2.7, 0.64 + l * 0.44, q + o, 0.12, 0.08, 0.1, c); } }); }
+        b(1.2, 0.24, cz, 0.45, 0.44, W * 0.5, "#c23a34"); span(3, (q) => b(0.4, 0.2 + R() * 0.1, q, 0.4, 0.4, 0.5, "#e88a3a"));
+      } else if (kind === 5) { // bird cages and toys
+        span(Math.round(W / 0.8), (q, i) => { const y = 2.0 - (i % 2) * 0.22; b(0.4, y + 0.36, q, 0.02, 0.4, 0.02, "#8a6a3a"); for (let k = -2; k <= 2; k++) { b(0.24, y, q + k * 0.1, 0.02, 0.42, 0.02, "#d8a850"); b(0.56, y, q + k * 0.1, 0.02, 0.42, 0.02, "#d8a850"); } b(0.4, y + 0.22, q, 0.38, 0.04, 0.46, "#a8783a"); b(0.4, y - 0.22, q, 0.38, 0.04, 0.46, "#a8783a"); b(0.4, y - 0.08, q, 0.12, 0.16, 0.14, pick(["#ffd83a", "#6ad04a", "#5ab8f0"]), 0.9); });
+        for (let l = 0; l < 3; l++) span(Math.round(W / 0.5), (q) => { const c = pick(["#ff9ac0", "#9adcf0", "#ffe08a", "#c8a0f0", "#8ae0a0"]); b(1.6 + l * 0.45, 0.35 + l * 0.4, q, 0.44, 0.3 + l * 0.8, 0.46, "#a86a9a"); b(1.55 + l * 0.45, 0.68 + l * 0.8, q, 0.28, 0.34, 0.3, c); for (const o of [-0.1, 0.1]) b(1.55 + l * 0.45, 0.9 + l * 0.8, q + o, 0.1, 0.12, 0.09, c); });
+      } else if (kind === 6) { // roast meats: a row of hanging chickens
+        b(0.5, 0.5, cz, 0.8, 1.0, W - 1.0, "#e8e4da"); b(0.5, 1.03, cz, 0.9, 0.06, W - 0.9, "#aeb6b8"); b(0.5, 1.12, cz + 0.6, 0.5, 0.12, 0.5, "#a8743a"); b(0.4, 1.3, cz + 0.6, 0.03, 0.24, 0.36, "#d8dee0");
+        b(0.3, 2.28, cz, 0.05, 0.05, W - 0.9, "#d8dee0");
+        span(Math.round(W / 0.42), (q) => { const c = pick(["#a8481c", "#8a3414", "#c8742a", "#e0b060"]); b(0.3, 2.18, q, 0.03, 0.16, 0.03, "#d8dee0"); b(0.3, 2.02, q, 0.09, 0.2, 0.09, c); b(0.24, 2.1, q, 0.14, 0.1, 0.1, c); b(0.3, 1.76, q, 0.24, 0.34, 0.26, c); b(0.3, 1.55, q - 0.07, 0.08, 0.16, 0.07, c); b(0.3, 1.55, q + 0.07, 0.08, 0.16, 0.07, c); }, 0.6);
+        span(3, (q) => b(0.45, 2.45, q, 0.14, 0.12, 0.3, "#ff7a3a", 1.5)); K.light(-(FRONT - 0.2), 2.4, cz, "#ff8a4a", 1.3, 3.4, 0.5);
+      } else { // second-hand televisions
+        for (let l = 0; l < 3; l++) span(Math.round(W / 0.8), (q) => { b(1.5, 0.42 + l * 0.7, q, 0.6, 0.62, 0.72, pick(["#4a3a30", "#2c2c34", "#b8b0a0"])); b(1.18, 0.46 + l * 0.7, q + 0.07, 0.04, 0.44, 0.48, pick(["#7ad0ff", "#a8e8ff", "#5a78e0", "#d8f0ff", "#58607a"]), 0.9); b(1.18, 0.5 + l * 0.7, q - 0.27, 0.04, 0.08, 0.08, "#e8d8a0"); });
+        span(4, (q) => b(0.4, 0.3, q, 0.5, 0.56, 0.5, "#b08a5a"));
+      }
+    }
+    // pavement clutter against the pier, and a doorstep shrine
+    b(-0.22, 0.17, z0 - 0.3, 0.34, 0.34, 0.34, pick(["#d8453a", "#3a78c2", "#c8b48c", "#6a8a5a"]));
+    if (R() < 0.5) b(-0.22, 0.5, z0 - 0.3, 0.28, 0.32, 0.28, pick(["#4f8a55", "#e0a63a", "#e8e0d0"]));
+    if (R() < 0.6) { const q = z1 + 0.28; b(-0.08, 0.2, q, 0.2, 0.4, 0.34, "#a8241e"); b(-0.19, 0.22, q, 0.03, 0.22, 0.2, "#ffc85a", 0.9); for (const o of [-0.1, 0.1]) b(-0.24, 0.12, q + o, 0.05, 0.12, 0.05, "#ff4a2a", 1.5); K.glows.push([-(FRONT - 0.3), 0.25, q, 1, 0.3, 0.1, 0.5]); }
+    else if (kind !== 8) keepers.push({ x: -(FRONT - 0.45), z: z1 + 0.55 });
+    K.pool(-(FRONT - 1.4), cz, 2.6, W, kind === 1 || kind === 7 ? "#7ac8f0" : kind === 8 ? "#5a78b0" : "#ffb060", 0.3);
+  }
+  function stairwell(z0, W) { // the way up to the flats, badly lit
+    const cz = z0 - W / 2;
+    for (let i = 0; i < 9; i++) b(0.5 + i * 0.28, 0.1 + i * 0.2, cz, 0.3, 0.2 + i * 0.02, W, i % 2 ? "#6a6e70" : "#5c6062");
+    b(3.05, 1.6, cz, 0.1, 3.2, W, "#2a3434"); b(0.2, 2.5, cz, 0.3, 0.3, W, "#46605a");
+    b(-0.02, 2.5, cz, 0.05, 0.2, 0.5, "#d8f0d0", 0.7);
+    for (let i = 0; i < 6; i++) b(-0.02, 1.2 + Math.floor(i / 2) * 0.2, z0 + 0.06 - (i % 2) * 0.12, 0.05, 0.16, 0.1, "#9aa6a8");
+    K.light(-(FRONT + 0.9), 2.3, cz, "#a8f0c0", 0.7, 3, 0.35);
+  }
+
   // --- buildings -------------------------------------------------------
   const WALLS = ["#b98f86", "#8fa79a", "#c2aa7f", "#9c93a8", "#b7b0a2", "#a77f6b", "#7f97a6"];
   for (const side of [-1, 1]) {
     let z = 10, n = 0;
     while (z > -LENGTH + 4) {
       const len = 8 + Math.floor(R() * 4) * 1.4;
-      const cz = z - len / 2, x0 = side * 7.1;
+      const cz = z - len / 2, x0 = side * WALL;
       const wall = pick(WALLS), floors = 4 + Math.floor(R() * 3), fh = 3.1;
       const trim = pick(["#e4d9c2", "#6f7f86", "#d7c6b4"]);
       // ground floor shop: piers, lit back room, goods, shutter on some
@@ -182,7 +258,10 @@ export function buildWorld(scene) {
       K.box(x0 + side * 0.2, 1.75, z - 0.25, 0.7, 3.5, 0.5, wall);
       K.box(x0 + side * 0.2, 1.75, z - len + 0.25, 0.7, 3.5, 0.5, wall);
       K.box(x0, 3.25, cz, 1.0, 0.6, len, trim);
-      if (open) {
+      if (side < 0) {
+        const w = (len - 2.2) / 2; // shop, stairwell, shop
+        shop(z - 0.5, w); stairwell(z - 0.5 - w, 1.2); shop(z - 1.7 - w, w);
+      } else if (open) {
         const tint = pick(["#fff0cf", "#ffd9a0", "#cfeaff"]);
         K.box(x0 + side * 2.2, 1.5, cz, 0.1, 3, len - 1, tint, 0.5);
         for (let l = 0; l < 4; l++) { // stocked shelves
@@ -225,14 +304,20 @@ export function buildWorld(scene) {
       }
       K.box(x0 - side * 0.05, 3.5 + floors * fh + 0.4, cz, 0.9, 0.8, len, trim);
       K.box(x0 - side * 0.45, 5 + floors * 1.5, z - 0.35, 0.14, floors * fh, 0.14, "#6d6a62");
+      if (side > 0) { // shop fascia, read from across the aisle
+        const h = pick(HSIGNS), fw = Math.min(len - 1.2, 5.2), fx = x0 - side * 0.72;
+        signs.push({ kind: "f", side, def: h, x: fx - side * 0.07, y: 4.15, z: cz, w: fw, h: fw * 0.27, base: 0.85 });
+        K.box(fx, 4.15, cz, 0.12, fw * 0.27 + 0.1, fw + 0.1, "#15131a");
+        K.light(fx - side * 1.2, 3.9, cz, h[3], 1.1, 6, 0);
+      }
       // projecting neon
       if (n % 1 === 0 && R() < 0.9) {
         const s = VSIGNS[Math.floor(R() * VSIGNS.length)];
-        const sy = 5.6 + R() * 2.4, sx = side * (4.9 + R() * 0.5), sz = z - 1.4 - R() * 2;
+        const sy = 5.6 + R() * 2.4, sx = side * (6.0 + R() * 0.5), sz = z - 1.4 - R() * 2;
         signs.push({ kind: "v", def: s, x: sx, y: sy, z: sz, w: 1.15, h: 3.7, base: 0.55 + R() * 0.45 });
         K.box(sx, sy, sz, 1.2, 3.75, 0.24, "#15131a");
-        K.box(side * 6.2, sy + 1.5, sz, 1.6, 0.08, 0.08, "#4a4a50");
-        K.box(side * 6.2, sy - 1.5, sz, 1.6, 0.08, 0.08, "#4a4a50");
+        K.box(side * 7.4, sy + 1.5, sz, 1.6, 0.08, 0.08, "#4a4a50");
+        K.box(side * 7.4, sy - 1.5, sz, 1.6, 0.08, 0.08, "#4a4a50");
         K.light(sx, sy, sz + 1.2, s[2], 1.5, 8, 0);
         K.light(sx, sy, sz - 1.2, s[2], 1.0, 8, 0);
         K.glows.push([sx, sy, sz, ...new THREE.Color(s[2]).toArray(), 3.2]);
@@ -311,8 +396,8 @@ export function buildWorld(scene) {
       stall(side, z, p > 72 && p < 128 ? "food" : p > 146 && i % 3 !== 0 ? "fortune" : "goods");
       if (i % 4 === 2) {
         const h = pick(HSIGNS);
-        signs.push({ kind: "h", def: h, x: side * 3.0, y: 3.15, z: z + 1.35, w: 2.0, h: 0.62, base: 0.8 });
-        K.box(side * 3.0, 3.15, z + 1.27, 2.06, 0.68, 0.1, "#15131a");
+        signs.push({ kind: "f", side, def: h, x: side * 1.68, y: 2.72, z, w: 2.0, h: 0.62, base: 0.8 });
+        K.box(side * 1.74, 2.72, z, 0.1, 0.68, 2.06, "#15131a");
         K.light(side * 2.8, 3.1, z + 2, h[3], 0.9, 5, 0);
       }
     }
@@ -389,12 +474,12 @@ export function buildWorld(scene) {
   }
 
   // --- paving ----------------------------------------------------------
-  for (let z = 12; z > -LENGTH - 8; z -= 0.8) for (let i = -9; i < 9; i++) {
+  for (let z = 12; z > -LENGTH - 8; z -= 0.8) for (let i = -11; i < 11; i++) {
     const v = R();
     K.box((i + 0.5) * 0.8, -0.05, z - 0.4, 0.785, 0.1, 0.785, Math.abs(i + 0.5) > 2.2 ? (v < 0.5 ? "#77757c" : "#6d6b73") : v < 0.2 ? "#8d6a5e" : v < 0.6 ? "#85838b" : "#7b7982");
   }
 
-  const worldMat = new THREE.MeshBasicMaterial({ vertexColors: true });
+  const worldMat = lit(new THREE.MeshBasicMaterial({ vertexColors: true }));
   const chunks = K.build(scene, worldMat);
 
   // glow sprites
@@ -427,7 +512,7 @@ export function buildWorld(scene) {
   pg.setAttribute("color", new THREE.Float32BufferAttribute(pc, 3));
   pg.setAttribute("uv", new THREE.Float32BufferAttribute(pu, 2));
   pg.setIndex(pi);
-  const poolMat = new THREE.MeshBasicMaterial({ map: tex, vertexColors: true, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending });
+  const poolMat = lit(new THREE.MeshBasicMaterial({ map: tex, vertexColors: true, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending }));
   const pools = new THREE.Mesh(pg, poolMat);
   pools.frustumCulled = false;
   scene.add(pools);
@@ -435,17 +520,17 @@ export function buildWorld(scene) {
   // signs
   const cache = new Map(), signMats = [];
   for (const s of signs) {
-    const key = s.kind + s.def.join();
+    const key = (s.kind === "f" ? "h" : s.kind) + s.def.join();
     if (!cache.has(key)) {
       const d = s.def;
-      cache.set(key, signTexture(s.kind === "h" ? { text: d[0], sub: d[1], bg: d[2], fg: d[3], edge: d[4] } : { text: d[0], vertical: true, bg: d[1], fg: d[2], edge: d[3] }));
+      cache.set(key, signTexture(s.kind === "h" || s.kind === "f" ? { text: d[0], sub: d[1], bg: d[2], fg: d[3], edge: d[4] } : { text: d[0], vertical: true, bg: d[1], fg: d[2], edge: d[3] }));
     }
-    const m = new THREE.MeshBasicMaterial({ map: cache.get(key), toneMapped: false });
+    const m = lit(new THREE.MeshBasicMaterial({ map: cache.get(key), toneMapped: false }));
     m.userData = { base: s.base, bad: R() < 0.16, ph: R() * 9 };
     signMats.push(m);
     const mesh = new THREE.Mesh(new THREE.PlaneGeometry(s.w, s.h), m);
-    mesh.position.set(s.x, s.y, s.z + (s.kind === "v" ? 0.13 : 0.02));
-    if (s.kind === "x") mesh.rotation.y = -s.side * Math.PI / 2;
+    mesh.position.set(s.x, s.y, s.z + (s.kind === "v" ? 0.13 : s.kind === "f" ? 0 : 0.02));
+    if (s.kind === "x" || s.kind === "f") mesh.rotation.y = -s.side * Math.PI / 2;
     scene.add(mesh);
     s.mesh = mesh;
   }
@@ -461,12 +546,13 @@ export function buildWorld(scene) {
   scene.add(steamPts);
 
   return {
-    vendors, signs,
+    vendors, keepers, signs,
     update(t, power, camZ) {
       worldMat.color.setScalar(power);
-      glowMat.uniforms.power.value = power;
-      poolMat.color.setScalar(power);
-      sm.opacity = 0.12 * power;
+      const lamps = 1 - TORCH.dark.value;
+      glowMat.uniforms.power.value = power * lamps;
+      poolMat.color.setScalar(power * lamps);
+      sm.opacity = 0.12 * power * lamps;
       for (const m of signMats) {
         const u = m.userData;
         const f = u.bad ? (Math.sin(t * 2.1 + u.ph) + Math.sin(t * 5.3 + u.ph * 2) > 0.9 ? 0.25 : 1) : 1;

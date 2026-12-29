@@ -1,5 +1,8 @@
 import * as THREE from "three";
 import { BoneBuilder, buildVoxelCharacter, VOXEL_MAT } from "./voxelRig.js";
+import { lit } from "./torch.js";
+
+lit(VOXEL_MAT);
 
 // Coordinates follow voxelRig: cm, x = forward (towards the player), y = right, z = up.
 const J = { head: [0, 0, 112], armL: [0, -25, 101], armR: [0, 25, 101], legL: [0, -10, 62], legR: [0, 10, 62], body: [0, 0, 0] };
@@ -85,7 +88,7 @@ function lady(dress, trim, painted) {
   } else {
     // paper chicken lantern on a stick
     const L = mesh([["#ffcf5a", 30, 25, 30, 22, 16, 18], ["#ffcf5a", 42, 25, 44, 12, 11, 14], ["#ff5a3a", 42, 25, 53, 8, 4, 5], ["#ff9a2a", 50, 25, 43, 5, 4, 4], ["#ff5a3a", 18, 25, 38, 4, 12, 14], ["#5a3a28", 22, 25, 58, 40, 2, 2]], J.armR,
-      new THREE.MeshBasicMaterial({ vertexColors: true }));
+      lit(new THREE.MeshBasicMaterial({ vertexColors: true })));
     o.armR.add(L);
   }
   return o;
@@ -191,7 +194,7 @@ export const CHICKENS = [
   { id: "fried", name: "炸雞", line: "仲熱辣辣。", make: () => hen({ a: "#d98a2e", b: "#b8661c", comb: "#c8741f", bald: true, leg: "#f0e2c4", extra: grid("#eeb050", 4, 6, (i, j, c) => [i % 2 ? c : "#a85a18", (i - 1.5) * 10, (j - 2.5) * 6, 49 + ((i + j) % 2) * 2, 6, 5, 5]) }) },
   { id: "waffle", name: "雞蛋仔", line: "外脆內軟，識行路。", make: () => hen({ a: "#efbe62", b: "#dca043", comb: "#c98a30", bald: true, extra: [...grid("#ffdc8a", 4, 3, (i, j, c) => [c, (i - 1.5) * 10, -21, 26 + j * 8, 7, 5, 6]), ...grid("#ffdc8a", 4, 3, (i, j, c) => [c, (i - 1.5) * 10, 21, 26 + j * 8, 7, 5, 6]), ...grid("#ffdc8a", 4, 3, (i, j, c) => [c, (i - 1.5) * 10, (j - 1) * 10, 50, 7, 7, 5])] }) },
   { id: "bowl", name: "雞公碗", line: "隻雞由碗度行咗出嚟。", make: () => hen({ a: "#c8402c", b: "#e0a03a", tail: "#20303a", extra: [["#f4f0e4", 0, 0, 16, 54, 46, 8], ["#f4f0e4", 0, 0, 23, 62, 54, 7], ["#4a8a4a", 31.6, -10, 23, 1, 12, 4], ["#d8455a", 31.8, 6, 23, 1, 9, 6]] }) },
-  { id: "neon", name: "霓虹雞", line: "成條街最光嗰隻。", glow: "#ff4ad0", make: () => { const o = hen({ a: "#ff4ad0", b: "#38e8ff", comb: "#ffe04a", beak: "#ffe04a", tail: "#7a5cff" }); o.root.traverse((m) => { if (m.isMesh && m.material === VOXEL_MAT) m.material = new THREE.MeshBasicMaterial({ vertexColors: true }); }); return o; } },
+  { id: "neon", name: "霓虹雞", line: "成條街最光嗰隻。", glow: "#ff4ad0", make: () => { const o = hen({ a: "#ff4ad0", b: "#38e8ff", comb: "#ffe04a", beak: "#ffe04a", tail: "#7a5cff" }); o.root.traverse((m) => { if (m.isMesh && m.material === VOXEL_MAT) m.material = lit(new THREE.MeshBasicMaterial({ vertexColors: true })); }); return o; } },
   { id: "frog", name: "田雞", line: "嚴格嚟講，佢唔係雞。", make: () => {
     const o = hen({ a: "#5fa046", b: "#8fc45a", comb: "#5fa046", bald: true, leg: "#4d8a3a", beak: "#5fa046" });
     o.headPivot.clear();
@@ -224,8 +227,8 @@ export const giantHen = () => { const o = hen({ a: "#f2ece0", b: "#d8cfbe", tail
 
 export function cat() {
   const o = { root: new THREE.Group() };
-  o.root.add(mesh([["#3a3440", 0, 0, 24, 40, 15, 15], ["#3a3440", 24, 0, 34, 17, 18, 16], ["#3a3440", 25, -6, 44, 5, 5, 7], ["#3a3440", 25, 6, 44, 5, 5, 7], ["#e8f04a", 33, -5, 36, 1.5, 4, 4], ["#e8f04a", 33, 5, 36, 1.5, 4, 4], ["#3a3440", -26, 0, 36, 6, 5, 28],
-    ...[[14, -5], [14, 5], [-14, -5], [-14, 5]].map(([x, y]) => ["#3a3440", x, y, 9, 5, 5, 18])]));
+  o.root.add(mesh([["#4c4656", 0, 0, 24, 40, 15, 15], ["#4c4656", 24, 0, 34, 17, 18, 16], ["#4c4656", 25, -6, 44, 5, 5, 7], ["#4c4656", 25, 6, 44, 5, 5, 7], ["#e8f04a", 33, -5, 36, 1.5, 4, 4], ["#e8f04a", 33, 5, 36, 1.5, 4, 4], ["#4c4656", -26, 0, 36, 6, 5, 28],
+    ...[[14, -5], [14, 5], [-14, -5], [-14, 5]].map(([x, y]) => ["#4c4656", x, y, 9, 5, 5, 18])]));
   return o;
 }
 
